@@ -1,0 +1,171 @@
+# Fredgenta Production Configuration
+# Agent 007's tactical configuration for TPU deployment
+# Mission: Optimal performance and security for production operations
+
+# Server Configuration
+server:
+  host: "0.0.0.0"
+  port: 8000
+  workers: 1  # Single worker for TPU efficiency
+  max_connections: 100
+  keepalive_timeout: 65
+  timeout_keep_alive: 5
+  
+  # SSL/TLS Configuration (when using load balancer termination)
+  ssl_enabled: false  # Handled by Google Cloud Load Balancer
+  
+# TPU Configuration
+tpu:
+  # TPU v5e specifications
+  type: "v5e"
+  cores: 4
+  memory_gb: 16
+  
+  # Model loading settings
+  model_path: "/app/models"
+  model_cache_size: "4GB"
+  warmup_iterations: 10
+  
+  # Performance tuning
+  batch_size: 1  # Real-time inference requires batch size 1
+  max_sequence_length: 2048
+  compilation_cache: true
+
+# Magenta RT Model Configuration
+magenta:
+  model_version: "1.0"
+  checkpoint_path: "/app/models/magenta_rt_v1.ckpt"
+  
+  # Audio processing settings
+  sample_rate: 48000
+  channels: 2
+  chunk_size: 1024
+  overlap_factor: 0.25
+  
+  # Generation parameters
+  default_temperature: 1.2
+  default_guidance_weight: 1.5
+  default_top_k: 30
+  max_generation_length: 16384  # ~10 seconds at 48kHz
+  
+  # Performance targets
+  target_latency_ms: 400
+  max_concurrent_generations: 10
+
+# Session Management
+sessions:
+  max_active_sessions: 50
+  session_timeout_minutes: 30
+  cleanup_interval_minutes: 5
+  max_session_memory_mb: 512
+  
+  # Session persistence (for scaling)
+  redis_enabled: false  # Enable for multi-instance deployments
+  redis_url: "redis://localhost:6379/0"
+
+# Audio Processing
+audio:
+  supported_formats: ["wav", "mp3", "flac", "ogg"]
+  max_audio_length_seconds: 30
+  resampling_quality: "high"
+  normalization_enabled: true
+  
+  # Real-time processing
+  buffer_size: 2048
+  latency_compensation_ms: 50
+
+# Security Configuration
+security:
+  cors_origins:
+    - "http://localhost:3000"      # Development
+    - "https://fredgenta.app"      # Production domain
+    - "https://*.fredgenta.app"    # Subdomains
+  
+  cors_methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+  cors_headers: ["*"]
+  
+  # Rate limiting
+  rate_limit_enabled: true
+  requests_per_minute: 60
+  burst_limit: 10
+  
+  # WebSocket limits
+  websocket_max_connections: 100
+  websocket_timeout_seconds: 300
+
+# Monitoring and Logging
+monitoring:
+  # Health check configuration
+  health_check_interval: 30
+  health_check_timeout: 10
+  
+  # Metrics collection
+  prometheus_enabled: true
+  prometheus_port: 9090
+  
+  # Google Cloud Monitoring
+  gcp_monitoring_enabled: true
+  custom_metrics_enabled: true
+  
+  # Performance metrics
+  track_latency: true
+  track_throughput: true
+  track_memory_usage: true
+  track_tpu_utilization: true
+
+# Logging Configuration
+logging:
+  level: "INFO"
+  format: "structured"  # JSON format for Google Cloud Logging
+  
+  # Log destinations
+  console_enabled: true
+  file_enabled: true
+  gcp_logging_enabled: true
+  
+  # Log levels by component
+  components:
+    uvicorn: "INFO"
+    fastapi: "INFO"
+    magenta: "INFO"
+    websockets: "INFO"
+    tpu: "DEBUG"
+  
+  # Structured logging fields
+  include_request_id: true
+  include_session_id: true
+  include_performance_metrics: true
+
+# Storage Configuration
+storage:
+  # Model storage
+  models_path: "/app/models"
+  cache_path: "/app/cache"
+  logs_path: "/app/logs"
+  
+  # Google Cloud Storage (for model artifacts)
+  gcs_bucket: "fredgenta-models"
+  gcs_enabled: true
+  
+  # Local storage limits
+  max_cache_size_gb: 10
+  cache_cleanup_threshold: 0.8
+
+# Development and Testing
+development:
+  debug_mode: false
+  hot_reload: false
+  mock_tpu: false  # Set true for testing without TPU
+  
+  # Testing endpoints
+  test_endpoints_enabled: false
+  performance_profiling: false
+
+# Feature Flags
+features:
+  real_time_generation: true
+  batch_processing: false
+  multi_model_support: false
+  user_authentication: false  # Enable when ready
+  session_persistence: false
+  advanced_audio_processing: true

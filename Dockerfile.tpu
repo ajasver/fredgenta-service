@@ -1,0 +1,79 @@
+# Fredgenta Cloud Service - TPU Deployment Container
+# Agent 007's precision-engineered TPU deployment for Operation Fredgenta
+# Mission: Maximum performance audio generation on Google Cloud TPU v5e
+
+# Use Google's TPU-optimized base image
+FROM gcr.io/tpu-pytorch/xla:latest
+
+# Set TPU-specific environment variables
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    JAX_PLATFORMS=tpu \
+    JAX_ENABLE_X64=True \
+    TF_CPP_MIN_LOG_LEVEL=2 \
+    TPU_ML_PLATFORM=JAX
+
+# Set working directory
+WORKDIR /app
+
+# Install system dependencies for audio processing and TPU operations
+RUN apt-get update && apt-get install -y \
+    # Audio processing libraries
+    libsndfile1-dev \
+    libsox-dev \
+    ffmpeg \
+    portaudio19-dev \
+    libasound2-dev \
+    # Build tools for native extensions
+    gcc \
+    g++ \
+    make \
+    cmake \
+    # System utilities
+    curl \
+    wget \
+    git \
+    # TPU monitoring tools
+    htop \
+    iotop \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user for security (TPU operations compatible)
+RUN groupadd -r tpuuser && useradd -r -g tpuuser -s /bin/bash tpuuser
+
+# Copy TPU-optimized requirements
+COPY requirements.tpu.txt .
+
+# Install TPU-optimized Python dependencies
+RUN pip install --upgrade pip && \
+    pip install --no-cache-dir -r requirements.tpu.txt
+
+# Copy application code
+COPY . .
+
+# Create necessary directories with proper permissions
+RUN mkdir -p /app/logs /app/models /app/cache /app/tmp && \
+    chown -R tpuuser:tpuuser /app
+
+# Download Magenta RT model weights (if publicly available)
+# This would be uncommented once we have the actual model URLs
+# RUN wget -O /app/models/magenta_rt_v1.ckpt https://storage.googleapis.com/magenta-models/rt/magenta_rt_v1.ckpt
+
+# Set up TPU device permissions
+RUN usermod -a -G audio,video tpuuser
+
+# Switch to TPU user
+USER tpuuser
+
+# Expose service ports
+EXPOSE 8000
+EXPOSE 8080
+
+# TPU-specific health check with longer timeout for model loading
+HEALTHCHECK --interval=60s --timeout=45s --start-period=300s --retries=5 \
+    CMD curl -f http://localhost:8000/api/v1/health || exit 1
+
+# Production startup command optimized for TPU
+CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--loop", "asyncio"]

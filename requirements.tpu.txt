@@ -1,0 +1,99 @@
+# Fredgenta TPU Service Dependencies
+# Agent 007's precision-engineered dependency arsenal for TPU operations
+# Optimized for Google Cloud TPU v5e with sub-400ms latency requirements
+
+# Core Web Framework - Production optimized
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+
+# WebSocket Support for real-time audio streaming
+websockets==12.0
+python-multipart==0.0.6
+
+# Audio Processing - High-performance libraries
+numpy==1.24.3
+librosa==0.10.1
+soundfile==0.12.1
+resampy==0.4.2
+audioread==3.0.1
+
+# TPU-Optimized ML Framework
+# JAX ecosystem for TPU acceleration
+jax[tpu]==0.4.20
+jaxlib[tpu]==0.4.20
+flax==0.7.4
+optax==0.1.7
+
+# TensorFlow for TPU (if needed for Magenta compatibility)
+tensorflow==2.13.0
+tensorflow-probability==0.21.0
+
+# Magenta RT Dependencies (TPU compatible versions)
+magenta==2.1.4
+note-seq==0.0.5
+pretty-midi==0.2.10
+mir-eval==0.7
+
+# High-Performance Data Processing
+pandas==2.0.3
+scipy==1.11.3
+numba==0.58.1  # JIT compilation for performance
+
+# Async/Concurrency - Production grade
+aiofiles==23.2.1
+asyncio==3.4.3
+aiohttp==3.9.0
+
+# API and Data Models
+pydantic==2.4.2
+python-dotenv==1.0.0
+
+# Structured Logging for Production
+structlog==23.2.0
+python-json-logger==2.0.7
+
+# Google Cloud Integration
+google-cloud-storage==2.10.0
+google-cloud-logging==3.8.0
+google-cloud-monitoring==2.16.0
+google-cloud-tpu==1.18.0
+
+# Monitoring and Metrics
+prometheus-client==0.19.0
+psutil==5.9.6
+py-cpuinfo==9.0.0
+
+# Security for Production
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+cryptography==41.0.7
+
+# Configuration Management
+pyyaml==6.0.1
+toml==0.10.2
+
+# HTTP Client Libraries
+httpx==0.25.1
+requests==2.31.0
+
+# Memory Optimization for TPU workloads
+pympler==0.9
+memory-profiler==0.61.0
+
+# Advanced Audio Processing
+pyaudio==0.2.11
+wave==0.0.2
+
+# Optional: Enhanced Performance
+# cython==3.0.5  # Uncomment for Cython optimizations
+# tensorflow-model-optimization==0.7.4  # Model optimization tools
+
+# Development and Testing (remove in production)
+pytest==7.4.3
+pytest-asyncio==0.21.1
+pytest-mock==3.12.0
+pytest-cov==4.1.0
+
+# TPU-specific utilities
+cloud-tpu-client==0.10
+tensorflow-datasets==4.9.3  # For data loading optimization

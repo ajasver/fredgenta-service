@@ -1,0 +1,106 @@
+name: Deploy Fredgenta to TPU
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      tpu_name:
+        description: 'TPU VM name'
+        required: true
+        default: 'fredgenta-tpu'
+      zone:
+        description: 'GCP Zone'
+        required: true
+        default: 'us-central1-b'
+
+env:
+  PROJECT_ID: fredgenta-ai-music
+  TPU_NAME: ${{ github.event.inputs.tpu_name || 'fredgenta-tpu' }}
+  ZONE: ${{ github.event.inputs.zone || 'us-central1-b' }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Setup Google Cloud CLI
+      uses: google-github-actions/setup-gcloud@v2
+      with:
+        project_id: ${{ env.PROJECT_ID }}
+    
+    - name: Authenticate to Google Cloud
+      uses: google-github-actions/auth@v2
+      with:
+        credentials_json: ${{ secrets.GCP_SA_KEY }}
+    
+    - name: Copy service files to TPU
+      run: |
+        # Create deployment directory structure on TPU
+        gcloud compute tpus tpu-vm ssh $TPU_NAME --zone=$ZONE --command="
+          mkdir -p ~/fredgenta-service
+          sudo apt update
+          sudo apt install -y python3-pip python3-venv git
+        "
+        
+        # Copy service files
+        gcloud compute tpus tpu-vm scp --recurse \
+          --zone=$ZONE \
+          . $TPU_NAME:~/fredgenta-service/
+    
+    - name: Install Magenta RT and dependencies
+      run: |
+        gcloud compute tpus tpu-vm ssh $TPU_NAME --zone=$ZONE --command="
+          cd ~/fredgenta-service
+          
+          # Create virtual environment
+          python3 -m venv venv
+          source venv/bin/activate
+          
+          # Install TPU dependencies
+          pip install --upgrade pip
+          pip install 'jax[tpu]' -f https://storage.googleapis.com/jax-releases/libtpu_releases.html
+          
+          # Clone and install Magenta RT
+          git clone https://github.com/magenta/magenta-realtime.git
+          cd magenta-realtime
+          pip install -e .[tpu]
+          
+          # Install our service dependencies
+          cd ~/fredgenta-service
+          pip install -r requirements.txt
+        "
+    
+    - name: Start Fredgenta Service
+      run: |
+        gcloud compute tpus tpu-vm ssh $TPU_NAME --zone=$ZONE --command="
+          cd ~/fredgenta-service
+          source venv/bin/activate
+          
+          # Kill any existing service
+          pkill -f 'uvicorn main:app' || true
+          
+          # Start service in background
+          nohup uvicorn main:app --host 0.0.0.0 --port 8000 > service.log 2>&1 &
+          
+          echo 'Fredgenta service deployed successfully!'
+        "
+    
+    - name: Configure firewall
+      run: |
+        # Allow HTTP traffic to TPU
+        gcloud compute firewall-rules create fredgenta-allow-http \
+          --allow tcp:8000 \
+          --source-ranges 0.0.0.0/0 \
+          --description "Allow HTTP access to Fredgenta service" || true
+    
+    - name: Get service URL
+      run: |
+        EXTERNAL_IP=$(gcloud compute tpus tpu-vm describe $TPU_NAME --zone=$ZONE --format="get(networkEndpoints[0].accessConfig[0].externalIp)")
+        echo "🚀 Fredgenta service deployed!"
+        echo "📡 Service URL: http://$EXTERNAL_IP:8000"
+        echo "📚 API Docs: http://$EXTERNAL_IP:8000/docs"
+        echo "❤️ Health Check: http://$EXTERNAL_IP:8000/api/v1/health"

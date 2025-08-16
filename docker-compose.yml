@@ -1,0 +1,73 @@
+# Fredgenta Cloud Service - Docker Compose Configuration
+# Agent 007's local development and testing deployment
+# Mission: Provide complete development environment for service testing
+
+version: '3.8'
+
+services:
+  fredgenta-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fredgenta-service
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=development
+      - LOG_LEVEL=INFO
+      - MAX_SESSIONS=50
+      - SESSION_TIMEOUT_MINUTES=30
+      - MAGENTA_RT_MODEL_PATH=/app/models/magenta_rt
+      - TPU_NAME=${TPU_NAME:-}
+    volumes:
+      # Mount models directory (for development)
+      - ./models:/app/models:ro
+      # Mount logs directory
+      - ./logs:/app/logs
+      # Mount cache directory
+      - ./cache:/app/cache
+    networks:
+      - fredgenta-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Redis for session caching (optional)
+  redis:
+    image: redis:7-alpine
+    container_name: fredgenta-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - fredgenta-network
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+
+  # Monitoring (optional)
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: fredgenta-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks:
+      - fredgenta-network
+    restart: unless-stopped
+
+networks:
+  fredgenta-network:
+    driver: bridge
+
+volumes:
+  redis-data:
+    driver: local
+  prometheus-data:
+    driver: local
